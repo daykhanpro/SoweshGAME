@@ -260,6 +260,7 @@ class Game(ctx: Context) {
             f.vx = c.mx * (if (back) 300f else 400f)
         } else {
             f.st = St.AIR
+            if (c.take(B.SPIN)) { startMove(f, Mv.SPINAIR); return }
             if (c.take(B.LIGHT)) { startMove(f, Mv.JATK); return }
             if (c.take(B.HEAVY)) { f.st = St.DIVE; f.vy = -1700f; f.vx = f.face * 260f; f.t = 0f; return }
             f.vx += (c.mx * 340f - f.vx) * min(1f, dt * 4f)
