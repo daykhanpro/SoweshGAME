@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,12 +37,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -61,29 +73,239 @@ fun App(g: Game) {
     }
 }
 
+private val Display = FontFamily(Font(R.font.gloock))
+private val Body = FontFamily(Font(R.font.lora_bold, FontWeight.Bold))
+private val GoldL = Color(0xFFF6DA94)
+private val GoldM = Color(0xFFD9A441)
+private val GoldD = Color(0xFF8A5E1E)
+
+@Composable
+fun FancyText(
+    text: String, size: Float, fill: Brush, outline: Color = Color(0xFF0B1220),
+    strokeW: Float = 9f, spacing: Float = 1f
+) {
+    Box {
+        Text(
+            text,
+            style = TextStyle(
+                color = outline, fontSize = size.sp, fontWeight = FontWeight.Normal,
+                fontFamily = Display, letterSpacing = spacing.sp,
+                drawStyle = Stroke(width = strokeW, join = StrokeJoin.Round)
+            )
+        )
+        Text(
+            text,
+            style = TextStyle(
+                brush = fill, fontSize = size.sp, fontWeight = FontWeight.Normal,
+                fontFamily = Display, letterSpacing = spacing.sp,
+                shadow = Shadow(Color(0xAA000000), Offset(0f, 5f), 6f)
+            )
+        )
+    }
+}
+
+private fun hexPath(w: Float, h: Float, n: Float, inset: Float = 0f): Path = Path().apply {
+    moveTo(n + inset, inset)
+    lineTo(w - n - inset, inset)
+    lineTo(w - inset, h / 2f)
+    lineTo(w - n - inset, h - inset)
+    lineTo(n + inset, h - inset)
+    lineTo(inset, h / 2f)
+    close()
+}
+
+private fun DrawScope.gem(cx: Float, cy: Float, r: Float, fill: Color) {
+    val p = Path().apply {
+        moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close()
+    }
+    drawPath(p, fill)
+    drawPath(p, GoldM, style = Stroke(width = 2f))
+}
+
+fun DrawScope.icCrossed(blade: Color, guard: Color, hilt: Color) {
+    val s = size.minDimension
+    val w = s * 0.085f
+    for (dir in listOf(-1f, 1f)) {
+        val tip = pt(0.5f + dir * 0.40f, 0.08f)
+        val base = pt(0.5f - dir * 0.16f, 0.70f)
+        val d = tip - base
+        val len = d.getDistance()
+        val n = Offset(-d.y / len, d.x / len)
+        drawLine(blade, base, tip, w, StrokeCap.Round)
+        drawLine(guard, base - n * (s * 0.16f), base + n * (s * 0.16f), w * 1.4f, StrokeCap.Round)
+        drawLine(hilt, base, pt(0.5f - dir * 0.30f, 0.93f), w * 1.2f, StrokeCap.Round)
+    }
+}
+
+fun DrawScope.icShieldColor(c: Color) {
+    val p = Path().apply {
+        moveTo(size.width * 0.5f, size.height * 0.06f)
+        lineTo(size.width * 0.88f, size.height * 0.2f)
+        lineTo(size.width * 0.8f, size.height * 0.56f)
+        quadraticBezierTo(size.width * 0.7f, size.height * 0.82f, size.width * 0.5f, size.height * 0.95f)
+        quadraticBezierTo(size.width * 0.3f, size.height * 0.82f, size.width * 0.2f, size.height * 0.56f)
+        lineTo(size.width * 0.12f, size.height * 0.2f)
+        close()
+    }
+    drawPath(p, c)
+    drawPath(p, Color(0xCCFFFFFF), style = Stroke(width = size.minDimension * 0.07f))
+}
+
+fun DrawScope.icSkull(c: Color) {
+    val s = size.minDimension
+    drawCircle(c, s * 0.34f, pt(0.5f, 0.42f))
+    drawRect(c, pt(0.32f, 0.55f), Size(size.width * 0.36f, size.height * 0.36f))
+    drawCircle(Color(0xFF2A0A12), s * 0.09f, pt(0.38f, 0.45f))
+    drawCircle(Color(0xFF2A0A12), s * 0.09f, pt(0.62f, 0.45f))
+    drawRect(Color(0xFF2A0A12), pt(0.44f, 0.76f), Size(size.width * 0.04f, size.height * 0.15f))
+    drawRect(Color(0xFF2A0A12), pt(0.54f, 0.76f), Size(size.width * 0.04f, size.height * 0.15f))
+}
+
 @Composable
 fun Menu(g: Game) {
+    var open by remember { mutableStateOf(false) }
+    val names = listOf("AŃSAT", "ORTA", "KYN")
+    val cols = listOf(Color(0xFF3DBB5A), Color(0xFFE8A93A), Color(0xFFD9344F))
     Box(Modifier.fillMaxSize()) {
+        // ---- sernama: BATYRLAR SÖWEŞI ----
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
+            Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("BATYRLAR SOWESI", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF7FE3FF))
-            Text("Kompyuter bilen sowes", fontSize = 14.sp, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FancyText(
+                    "BATYRLAR", 50f,
+                    Brush.verticalGradient(listOf(Color(0xFFB9F3F7), Color(0xFF45C3D3), Color(0xFF1F7F93)))
+                )
+                Spacer(Modifier.width(14.dp))
+                FancyText(
+                    "SÖWEŞI", 50f,
+                    Brush.verticalGradient(listOf(Color(0xFFFFF0B0), Color(0xFFF0B94A), Color(0xFFB9791F)))
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            // alt zolak: DaykhanPro — Milli Games
+            Box(
+                Modifier
+                    .size(300.dp, 40.dp)
+                    .drawBehind {
+                        val n = size.height * 0.5f
+                        val p = hexPath(size.width, size.height, n)
+                        drawPath(p, Brush.verticalGradient(listOf(Color(0xE62A2837), Color(0xE6141320))))
+                        drawPath(p, Brush.verticalGradient(listOf(GoldL, GoldM, GoldD)), style = Stroke(width = 3f))
+                        drawPath(hexPath(size.width, size.height, n, 6f), Color(0x66F6DA94), style = Stroke(width = 1.2f))
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "DaykhanPro — Milli Games", fontSize = 18.sp, fontFamily = Body,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFF1E3C0),
+                    style = TextStyle(shadow = Shadow(Color(0xCC000000), Offset(0f, 3f), 4f))
+                )
+            }
         }
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ANSAT", "ORTA", "KYN").forEachIndexed { i, t ->
-                    FilterChip(selected = g.diff == i, onClick = { g.diff = i }, label = { Text(t) })
+
+        // ---- ortada: çapraz gylyçlar ----
+        Canvas(Modifier.align(Alignment.Center).offset(y = 28.dp).size(84.dp)) {
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0x88FFD27A), Color.Transparent), center, size.minDimension * 0.62f),
+                size.minDimension * 0.62f, center
+            )
+            icCrossed(Color(0xFFE9EEF5), GoldM, Color(0xFFB8782A))
+        }
+
+        // ---- ýokarky çepde: SÖWEŞ DEREJESI ----
+        Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 12.dp).width(230.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xE61C2233))
+                    .border(2.dp, Brush.verticalGradient(listOf(GoldL, GoldM, GoldD)), RoundedCornerShape(8.dp))
+                    .clickable { open = !open }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Canvas(Modifier.size(28.dp)) {
+                    icShieldColor(Color(0xFF8EA0B8))
+                    scale(0.62f) { icCrossed(Color.White, Color(0xFFCFD6E2), Color(0xFF55606E)) }
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "SÖWEŞ DEREJESI", fontSize = 15.sp, fontFamily = Body,
+                    fontWeight = FontWeight.Bold, color = Color(0xFFF1E3C0), modifier = Modifier.weight(1f)
+                )
+                Canvas(Modifier.size(14.dp)) {
+                    val w = size.width * 0.14f
+                    drawLine(Color(0xFFF1E3C0), pt(0.1f, 0.3f), pt(0.5f, 0.75f), w, StrokeCap.Round)
+                    drawLine(Color(0xFFF1E3C0), pt(0.5f, 0.75f), pt(0.9f, 0.3f), w, StrokeCap.Round)
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { g.startMatch() }) {
-                Text("OYUNA BASLA", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (open) {
+                Spacer(Modifier.height(4.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xE61A2030))
+                        .border(1.5.dp, Color(0x99D9A441), RoundedCornerShape(8.dp))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    names.forEachIndexed { i, t ->
+                        val sel = g.diff == i
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(
+                                    when (i) {
+                                        0 -> Color(0xFF1F3A3A); 1 -> Color(0xFF3A3220); else -> Color(0xFF3A1F32)
+                                    }
+                                )
+                                .border(
+                                    if (sel) 2.dp else 1.dp,
+                                    if (sel) Color(0xFFF0B94A) else Color(0x55FFFFFF),
+                                    RoundedCornerShape(7.dp)
+                                )
+                                .clickable { g.diff = i; open = false }
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Canvas(Modifier.size(22.dp)) { if (i == 2) icSkull(cols[i]) else icShieldColor(cols[i]) }
+                            Spacer(Modifier.width(10.dp))
+                            Text(t, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEDEBE6))
+                        }
+                    }
+                }
             }
+        }
+
+        // ---- aşakda: SÖWEŞE BAŞLA ----
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 14.dp)
+                .size(310.dp, 66.dp)
+                .clickable { g.startMatch() }
+                .drawBehind {
+                    val n = size.height * 0.5f
+                    val p = hexPath(size.width, size.height, n)
+                    drawPath(p, Brush.verticalGradient(listOf(Color(0xFFA877E6), Color(0xFF6A38B8), Color(0xFF3E2080))))
+                    drawPath(p, Brush.verticalGradient(listOf(GoldL, GoldM, GoldD)), style = Stroke(width = 5f))
+                    drawPath(hexPath(size.width, size.height, n, 9f), Color(0x99F6DA94), style = Stroke(width = 1.6f))
+                    gem(14f, size.height / 2f, 8f, Color(0xFFEBC3FF))
+                    gem(size.width - 14f, size.height / 2f, 8f, Color(0xFFEBC3FF))
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "SÖWEŞE BAŞLA", fontSize = 25.sp, fontFamily = Display,
+                fontWeight = FontWeight.Normal, letterSpacing = 1.sp, color = Color(0xFFF7E2A8),
+                style = TextStyle(shadow = Shadow(Color(0xDD000000), Offset(0f, 4f), 6f))
+            )
         }
     }
 }
