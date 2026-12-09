@@ -61,6 +61,7 @@ object Mv {
     const val DIVEL = 13
     const val ULT = 14
     const val COUNTER = 15
+    const val SPINAIR = 16
 
     val all: Array<Move> = arrayOf(
         Move(fr('d', 12, 17), 18f, 6f, 210f, intArrayOf(2), kb = 110f, stun = 0.28f),
@@ -78,7 +79,8 @@ object Mv {
         Move(fr('c', 6, 9), 14f, 9f, 200f, intArrayOf(2), kb = 200f, stun = 0.35f, air = true),
         Move(fr('b', 27, 29), 12f, 12f, 240f, intArrayOf(0), kb = 320f, stun = 0.6f, knock = true, both = true),
         Move(fr('c', 18, 23) + fr('c', 24, 28), 11f, 7f, 280f, intArrayOf(6, 7, 8, 9, 10), kb = 60f, stun = 0.35f, both = true, invFrom = 0, invTo = 9, finalKnock = true),
-        Move(fr('b', 6, 11), 14f, 10f, 220f, intArrayOf(3), kb = 250f, stun = 0.5f, knock = true)
+        Move(fr('b', 6, 11), 14f, 10f, 220f, intArrayOf(3), kb = 250f, stun = 0.5f, knock = true),
+        Move(fr('a', 6, 11), 15f, 7f, 230f, intArrayOf(2, 4), kb = 140f, stun = 0.3f, both = true, air = true)
     )
 }
 
