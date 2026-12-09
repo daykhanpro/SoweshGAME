@@ -31,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -90,41 +94,49 @@ fun Controls(g: Game) {
     Box(Modifier.fillMaxSize()) {
         // chepde: joystik
         Joystick(c, Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = 18.dp).size(150.dp))
-        // joystigin sagynda: gorag we calt
-        Row(
-            Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            PadButton("GORAG", 62.dp, Color(0xFF2E7DD7), onDown = { c.block = true }, onUp = { c.block = false })
-            PadButton("CALT", 54.dp, Color(0xFF8E44AD), onDown = { c.hit(B.DASH) })
-        }
-        // sagda: hereket dugmeleri
-        Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PadButton("AYLAN", 50.dp, Color(0xFF16A085), onDown = { c.hit(B.SPIN) })
-                PadButton("YOKARY", 50.dp, Color(0xFF16A085), onDown = { c.hit(B.RISE) })
-                PadButton("DEPME", 50.dp, Color(0xFFD35400), onDown = { c.hit(B.KICK) })
-                PadButton("SUYS", 50.dp, Color(0xFFD35400), onDown = { c.hit(B.SLIDE) })
-                PadButton("OK", 50.dp, Color(0xFF2980B9), onDown = { c.hit(B.BEAM) })
+        // joystigin sagynda: gorag (galkan)
+        PadButton(
+            58.dp, Color(0xFF2E7DD7),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 196.dp, bottom = 26.dp),
+            onDown = { c.block = true }, onUp = { c.block = false }
+        ) { icShield() }
+
+        // sagda: diňe 4 dugme (ikon bilen)
+        // 1) UR - gylyc: yönekey urgy / kombo (joystik öňe = çozuş urgusy, howada = howa urgusy)
+        PadButton(
+            86.dp, Color(0xFFE74C3C),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 20.dp),
+            onDown = { c.hit(B.LIGHT) }
+        ) { icSword() }
+        // 2) GÜÝÇLI - ýerde güýçli urgy, howada ýokardan aşak çozuş urgusy
+        PadButton(
+            72.dp, Color(0xFFC0392B),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 124.dp, bottom = 16.dp),
+            onDown = { c.hit(B.HEAVY) }
+        ) { icDownStrike() }
+        // 3) BÖK + TOGALA - ýerde: böküş (joystik gapdala = togalanyp gaçmak), howada: togalanyp aýlanma urgusy
+        PadButton(
+            68.dp, Color(0xFF27AE60),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 42.dp, bottom = 118.dp),
+            onDown = {
+                if (g.P.y > 0f) c.hit(B.SPIN)
+                else if (abs(c.mx) > 0.3f) c.hit(B.DASH)
+                else c.hit(B.JUMP)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                PadButton("ULT", 62.dp, if (g.ultReady) Color(0xFFFFB300) else Color(0xFF555555), glow = g.ultReady, onDown = { c.hit(B.ULT) })
-                PadButton("BOKUS", 66.dp, Color(0xFF27AE60), onDown = { c.hit(B.JUMP) })
-                PadButton("GUYCLI", 74.dp, Color(0xFFC0392B), onDown = { c.hit(B.HEAVY) })
-                PadButton("UR", 82.dp, Color(0xFFE74C3C), onDown = { c.hit(B.LIGHT) })
-            }
-        }
+        ) { icJumpRoll() }
+        // 4) ÖZEL - ULT taýyn bolsa ULT, bolmasa ok (ýyldyz)
+        PadButton(
+            64.dp, if (g.ultReady) Color(0xFFFFB300) else Color(0xFF2980B9), glow = g.ultReady,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 134.dp, bottom = 100.dp),
+            onDown = { if (g.ultReady) c.hit(B.ULT) else c.hit(B.BEAM) }
+        ) { icStar() }
+
         // pauza
         PadButton(
-            "II", 38.dp, Color(0xFF444444),
+            38.dp, Color(0xFF444444),
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 74.dp),
             onDown = { g.paused = true }
-        )
+        ) { icPause() }
         if (g.paused) Overlay {
             Text("PAUZA", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Button(onClick = { g.paused = false }) { Text("DOWAM ET") }
@@ -154,8 +166,8 @@ fun Overlay(content: @Composable () -> Unit) {
 
 @Composable
 fun PadButton(
-    label: String, size: Dp, color: Color, modifier: Modifier = Modifier, glow: Boolean = false,
-    onDown: () -> Unit, onUp: () -> Unit = {}
+    size: Dp, color: Color, modifier: Modifier = Modifier, glow: Boolean = false,
+    onDown: () -> Unit, onUp: () -> Unit = {}, icon: DrawScope.() -> Unit
 ) {
     var down by remember { mutableStateOf(false) }
     Box(
@@ -178,8 +190,90 @@ fun PadButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = if (size >= 60.dp) 13.sp else 10.sp, fontWeight = FontWeight.ExtraBold)
+        Canvas(Modifier.size(size * 0.54f)) { icon() }
     }
+}
+
+// ---- ikonlar (kod bilen çekilýär) ----
+private fun DrawScope.pt(x: Float, y: Float) = Offset(size.width * x, size.height * y)
+
+fun DrawScope.icSword() {
+    val w = size.minDimension * 0.10f
+    drawLine(Color.White, pt(0.22f, 0.78f), pt(0.82f, 0.18f), w * 1.3f, StrokeCap.Round)
+    drawLine(Color.White, pt(0.24f, 0.46f), pt(0.54f, 0.76f), w, StrokeCap.Round)
+    drawCircle(Color.White, size.minDimension * 0.07f, pt(0.14f, 0.86f))
+}
+
+fun DrawScope.icDownStrike() {
+    val w = size.minDimension * 0.11f
+    drawLine(Color.White, pt(0.5f, 0.06f), pt(0.5f, 0.56f), w, StrokeCap.Round)
+    val head = Path().apply {
+        moveTo(size.width * 0.24f, size.height * 0.5f)
+        lineTo(size.width * 0.76f, size.height * 0.5f)
+        lineTo(size.width * 0.5f, size.height * 0.84f)
+        close()
+    }
+    drawPath(head, Color.White)
+    drawLine(Color.White, pt(0.1f, 0.95f), pt(0.9f, 0.95f), w * 0.7f, StrokeCap.Round)
+}
+
+fun DrawScope.icJumpRoll() {
+    val w = size.minDimension * 0.09f
+    // ýokary ok
+    drawLine(Color.White, pt(0.5f, 0.52f), pt(0.5f, 0.12f), w, StrokeCap.Round)
+    drawLine(Color.White, pt(0.5f, 0.1f), pt(0.28f, 0.34f), w, StrokeCap.Round)
+    drawLine(Color.White, pt(0.5f, 0.1f), pt(0.72f, 0.34f), w, StrokeCap.Round)
+    // togalanma (tegelek ok)
+    drawArc(
+        Color.White, 20f, 290f, false,
+        topLeft = pt(0.16f, 0.5f), size = Size(size.width * 0.68f, size.height * 0.44f),
+        style = Stroke(width = w, cap = StrokeCap.Round)
+    )
+    val tip = Path().apply {
+        moveTo(size.width * 0.92f, size.height * 0.62f)
+        lineTo(size.width * 0.74f, size.height * 0.5f)
+        lineTo(size.width * 0.86f, size.height * 0.78f)
+        close()
+    }
+    drawPath(tip, Color.White)
+}
+
+fun DrawScope.icStar() {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val ro = size.minDimension * 0.48f
+    val ri = size.minDimension * 0.15f
+    val p = Path()
+    for (k in 0 until 8) {
+        val a = (-90.0 + k * 45.0) * Math.PI / 180.0
+        val r = if (k % 2 == 0) ro else ri
+        val x = cx + (r * Math.cos(a)).toFloat()
+        val y = cy + (r * Math.sin(a)).toFloat()
+        if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    drawPath(p, Color.White)
+    drawCircle(Color(0xFF222222), size.minDimension * 0.07f, Offset(cx, cy))
+}
+
+fun DrawScope.icShield() {
+    val p = Path().apply {
+        moveTo(size.width * 0.5f, size.height * 0.08f)
+        lineTo(size.width * 0.86f, size.height * 0.2f)
+        lineTo(size.width * 0.8f, size.height * 0.55f)
+        quadraticBezierTo(size.width * 0.7f, size.height * 0.8f, size.width * 0.5f, size.height * 0.93f)
+        quadraticBezierTo(size.width * 0.3f, size.height * 0.8f, size.width * 0.2f, size.height * 0.55f)
+        lineTo(size.width * 0.14f, size.height * 0.2f)
+        close()
+    }
+    drawPath(p, Color(0x66FFFFFF))
+    drawPath(p, Color.White, style = Stroke(width = size.minDimension * 0.09f))
+}
+
+fun DrawScope.icPause() {
+    val w = size.width * 0.2f
+    drawRect(Color.White, pt(0.2f, 0.12f), Size(w, size.height * 0.76f))
+    drawRect(Color.White, pt(0.6f, 0.12f), Size(w, size.height * 0.76f))
 }
 
 @Composable
